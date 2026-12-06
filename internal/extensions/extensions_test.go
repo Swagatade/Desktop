@@ -82,6 +82,9 @@ func TestResolveReturnsTheMatchingStream(t *testing.T) {
 	if stream.URL != "https://cdn.example/id/with?odd#chars.flac" || stream.Addon != "Fake Lossless" {
 		t.Errorf("stream = %+v", stream)
 	}
+	if stream.Duration != 268*time.Second {
+		t.Errorf("Duration = %v, want the matched track's 268 s", stream.Duration)
+	}
 }
 
 func TestResolveFallsBackWhenNothingMatches(t *testing.T) {

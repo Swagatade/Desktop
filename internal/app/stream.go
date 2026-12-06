@@ -373,6 +373,15 @@ func findAudio(ctx context.Context, streams *audio.URLs, item youtube.MusicItem,
 	}
 	if stream, ok := addons.resolve(ctx, item); ok {
 		found.url, found.codec = stream.URL, addonCodec(stream)
+		// Songs from autoplay or radio can arrive without a length, and
+		// without one the progress bar hides and seeking is off. Take it
+		// from the add-on's search, or else from the file's own header.
+		if found.total <= 0 {
+			found.total = stream.Duration
+		}
+		if found.total <= 0 {
+			found.total = addonDuration(ctx, item.VideoID)
+		}
 		return found, nil
 	}
 	url, total, err := streams.Get(ctx, item.VideoID)

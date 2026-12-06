@@ -50,6 +50,8 @@ type Stream struct {
 	Codec        string `json:"codec"`
 	// Addon is the name of the add-on that served the stream.
 	Addon string `json:"-"`
+	// Duration is the matched track's length from the add-on's search, or 0.
+	Duration time.Duration `json:"-"`
 }
 
 type manifest struct {
@@ -198,6 +200,7 @@ func (c *Client) Resolve(ctx context.Context, addons []Addon, preferredID, title
 				continue
 			}
 			stream.Addon = addon.Name
+			stream.Duration = time.Duration(match.Duration) * time.Second
 			return stream, nil
 		}
 	}

@@ -51,6 +51,17 @@ func closeAddonStreams() {
 	}
 }
 
+// addonDuration reads an add-on song's length from its downloaded start.
+func addonDuration(ctx context.Context, videoID string) time.Duration {
+	proxy, err := addonStreams()
+	if err != nil {
+		return 0
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	return proxy.Duration(ctx, videoID)
+}
+
 // cacheSource is the address the song cache copies a song from. An add-on
 // song comes from the local stream cache, marked as a background copy so it
 // never keeps a skipped song downloading.

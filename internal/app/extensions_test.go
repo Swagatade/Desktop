@@ -223,3 +223,20 @@ func TestTheNextSongIsWarmedFromTheAddonNotYouTube(t *testing.T) {
 		t.Error("the next song was warmed from YouTube while add-ons are on")
 	}
 }
+
+func TestAnAddonSongWithoutALengthStillGetsOne(t *testing.T) {
+	server := fakeLosslessAddon(t)
+	forgetLookup("no-length")
+	addons := extensionSource{addons: []extensions.Addon{{ID: "l", Name: "Lossless Test", URL: server.URL, Enabled: true}}}
+	song := youtube.MusicItem{VideoID: "no-length", Title: "Tum Hi Ho", Artists: "Arijit Singh"} // no Duration, as from autoplay
+	streams := audio.NewURLs(func(ctx context.Context, videoID string) (string, time.Duration, error) {
+		return "", 0, errors.New("YouTube was not needed")
+	})
+	found, err := findAudio(context.Background(), streams, song, "", nil, addons)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found.total != 262*time.Second {
+		t.Errorf("length = %v, want the add-on's 262 s so the progress bar and seeking work", found.total)
+	}
+}

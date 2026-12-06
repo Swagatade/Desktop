@@ -744,6 +744,42 @@ func (f *file) waitFor(ctx context.Context, pos int64, playing bool) (int64, err
 	}
 }
 
+// Duration reads a song's length from the start of its file, once the
+// first piece is in: FLAC states it exactly in its STREAMINFO header. It
+// returns 0 for other formats, or when the start does not arrive in time.
+func (p *Proxy) Duration(ctx context.Context, key string) time.Duration {
+	p.mu.Lock()
+	f := p.files[key]
+	p.mu.Unlock()
+	if f == nil {
+		return 0
+	}
+	if _, err := f.waitFor(ctx, 0, true); err != nil {
+		return 0
+	}
+	head := make([]byte, 42)
+	if n, _ := f.data.ReadAt(head, 0); n < len(head) {
+		return 0
+	}
+	return flacDuration(head)
+}
+
+// flacDuration reads the length from a FLAC file's first 42 bytes: "fLaC",
+// a metadata block header, then STREAMINFO, whose bytes 10-17 hold the
+// sample rate (20 bits) and total samples (36 bits).
+func flacDuration(head []byte) time.Duration {
+	if len(head) < 42 || string(head[:4]) != "fLaC" || head[4]&0x7f != 0 {
+		return 0
+	}
+	info := head[8:]
+	rate := uint64(info[10])<<12 | uint64(info[11])<<4 | uint64(info[12])>>4
+	samples := uint64(info[13]&0x0f)<<32 | uint64(info[14])<<24 | uint64(info[15])<<16 | uint64(info[16])<<8 | uint64(info[17])
+	if rate == 0 || samples == 0 {
+		return 0
+	}
+	return time.Duration(samples * uint64(time.Second) / rate)
+}
+
 // BackgroundCopy marks a request that copies a song, such as into the song
 // cache, rather than playing it: it neither keeps a skipped song downloading
 // nor restarts a parked one.

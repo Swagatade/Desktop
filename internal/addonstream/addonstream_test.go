@@ -483,3 +483,11 @@ func TestPrefetchFetchesOnlyTheStartOfTheNextSong(t *testing.T) {
 		t.Fatal("the rest of the next song differs")
 	}
 }
+
+func TestFLACDurationIgnoresOtherFormats(t *testing.T) {
+	for _, head := range [][]byte{nil, []byte("ID3\x04"), append([]byte("OggS"), make([]byte, 60)...), append([]byte("fLaC\x01"), make([]byte, 60)...)} {
+		if got := flacDuration(head); got != 0 {
+			t.Errorf("flacDuration(%q) = %v, want 0", head, got)
+		}
+	}
+}

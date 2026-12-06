@@ -95,3 +95,33 @@ func TestFFmpegCarriesOnPastASilentConnection(t *testing.T) {
 		t.Fatalf("decoded %d bytes past the silent connection, want %d", len(got), len(want))
 	}
 }
+
+func TestDurationComesFromTheFLACHeader(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	for _, c := range []struct {
+		seconds string
+		rate    string
+		want    time.Duration
+	}{{"183.5", "44100", 183500 * time.Millisecond}, {"61", "96000", 61 * time.Second}} {
+		song := filepath.Join(t.TempDir(), "song.flac")
+		if out, err := exec.Command(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration="+c.seconds,
+			"-ac", "2", "-ar", c.rate, song).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		data, _ := os.ReadFile(song)
+		relay := &fakeRelay{data: data}
+		server := httptest.NewServer(relay)
+		p := newTestProxy(t)
+		if _, err := p.Open("song", server.URL, ""); err != nil {
+			t.Fatal(err)
+		}
+		got := p.Duration(t.Context(), "song")
+		server.Close()
+		if diff := got - c.want; diff < -50*time.Millisecond || diff > 50*time.Millisecond {
+			t.Errorf("%s s at %s Hz: Duration = %v, want %v", c.seconds, c.rate, got, c.want)
+		}
+	}
+}
